@@ -1,0 +1,38 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Neon te da algo como: postgresql://usuario:pass@ep-xxx.neon.tech/neondb?sslmode=require
+    database_url: str = "sqlite:///./local.db"
+
+    jwt_secret: str = "cambia-esto-por-un-secreto-largo"
+    jwt_expire_days: int = 30
+
+    # "claude" o "gemini"
+    ai_provider: str = "claude"
+    anthropic_api_key: str = ""
+    claude_model: str = "claude-sonnet-5-5"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
+    max_photo_bytes: int = 3 * 1024 * 1024
+    max_pdf_bytes: int = 10 * 1024 * 1024
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        url = self.database_url
+        # SQLAlchemy necesita el driver explícito para psycopg 3
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        if url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        return url
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
