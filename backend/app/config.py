@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     # Si el principal está saturado (503) se usa este
     gemini_fallback_model: str = "gemini-3.5-flash-lite"
+    # "low" responde mucho más rápido; deja vacío para que el modelo decida
+    gemini_thinking: str = "low"
+
+    # Segundos máximos por intento. La app espera hasta 2 intentos (principal + respaldo)
+    ai_photo_timeout: float = 75
+    ai_pdf_timeout: float = 150
 
     # Cloudinary: copia el "API environment variable" de tu dashboard
     # (cloudinary://API_KEY:API_SECRET@CLOUD_NAME) o llena las 3 sueltas

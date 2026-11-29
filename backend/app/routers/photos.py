@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from fastapi.responses import RedirectResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -45,7 +46,7 @@ async def upload_photo(file: UploadFile = File(...), db: Session = Depends(get_d
                        user: User = Depends(get_current_user)):
     """Sube una foto sin analizarla (para registros manuales con foto)."""
     data, mime = await _read(file)
-    photo = _store(data, mime, db, user)
+    photo = await run_in_threadpool(_store, data, mime, db, user)
     return PhotoOut(photo_id=photo.id)
 
 
@@ -69,8 +70,9 @@ async def analyze_photo(file: UploadFile = File(...), provider: str | None = Non
     """Guarda la foto y le pide a la IA una estimación. NO crea el registro: la app muestra
     la propuesta para que la edites y luego la guarda con POST /logs."""
     data, mime = await _read(file)
-    r = analyze_food_photo(data, mime, provider)  # primero la IA: si no es comida, no se sube nada
-    photo = _store(data, mime, db, user)
+    # primero la IA (si no es comida, no se sube nada). En otro hilo para no congelar el servidor
+    r = await run_in_threadpool(analyze_food_photo, data, mime, provider)
+    photo = await run_in_threadpool(_store, data, mime, db, user)
 
     def num(key):
         return _num(r.get(key))

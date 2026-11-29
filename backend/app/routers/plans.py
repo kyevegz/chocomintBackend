@@ -2,6 +2,7 @@ import unicodedata
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -125,7 +126,7 @@ async def import_pdf(
     if not data.startswith(b"%PDF"):
         raise HTTPException(415, "El archivo no parece un PDF")
 
-    parsed = parse_meal_plan_pdf(data, provider)
+    parsed = await run_in_threadpool(parse_meal_plan_pdf, data, provider)
     start = start_date or _next_weekday(parsed.get("first_day_name"))
     week = MealPlanWeek(user_id=user.id, name=str(parsed.get("name") or file.filename or "Mi plan")[:200],
                         start_date=start, notes=parsed.get("notes"))
