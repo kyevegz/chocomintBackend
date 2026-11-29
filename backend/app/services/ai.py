@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import time
 
 import httpx
 from fastapi import HTTPException
@@ -124,9 +125,32 @@ def _call_claude(data: bytes, mime: str, prompt: str, max_tokens: int) -> str:
     return "".join(b.get("text", "") for b in r.json().get("content", []) if b.get("type") == "text")
 
 
+# Errores temporales de Google (saturado, límite por minuto): vale la pena reintentar
+RETRY_CODES = {429, 500, 503, 504}
+
+
 def _call_gemini(data: bytes, mime: str, prompt: str, max_tokens: int) -> str:
     if not settings.gemini_api_key:
         raise HTTPException(500, "Falta GEMINI_API_KEY en el servidor")
+    # Primero el modelo configurado; si sigue saturado, el de respaldo
+    models = [settings.gemini_model]
+    if settings.gemini_fallback_model and settings.gemini_fallback_model != settings.gemini_model:
+        models.append(settings.gemini_fallback_model)
+    last = None
+    for model in models:
+        for attempt in range(3):
+            try:
+                return _gemini_once(model, data, mime, prompt, max_tokens)
+            except HTTPException as e:
+                last = e
+                code = getattr(e, "gemini_status", None)
+                if code not in RETRY_CODES:
+                    raise
+                time.sleep(2 * (attempt + 1))  # espera 2 s, 4 s, 6 s
+    raise HTTPException(503, "Gemini está saturado en este momento. Intenta de nuevo en un minuto.") from last
+
+
+def _gemini_once(model: str, data: bytes, mime: str, prompt: str, max_tokens: int) -> str:
     body = {
         "contents": [
             {
@@ -138,10 +162,17 @@ def _call_gemini(data: bytes, mime: str, prompt: str, max_tokens: int) -> str:
         ],
         "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": max_tokens},
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
-    r = httpx.post(url, headers={"x-goog-api-key": settings.gemini_api_key}, json=body, timeout=180)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    try:
+        r = httpx.post(url, headers={"x-goog-api-key": settings.gemini_api_key}, json=body, timeout=180)
+    except httpx.TimeoutException:
+        e = HTTPException(504, "Gemini tardó demasiado")
+        e.gemini_status = 504
+        raise e
     if r.status_code != 200:
-        raise HTTPException(502, f"Error de Gemini ({r.status_code}): {r.text[:300]}")
+        e = HTTPException(502, f"Error de Gemini ({r.status_code}, modelo {model}): {r.text[:300]}")
+        e.gemini_status = r.status_code
+        raise e
     try:
         parts = r.json()["candidates"][0]["content"]["parts"]
     except (KeyError, IndexError):

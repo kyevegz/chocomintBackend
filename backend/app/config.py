@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     claude_model: str = "claude-sonnet-5-5"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.6-flash"
+    gemini_model: str = "gemini-3.8-flash"
+    # Si el principal está saturado (503) se usa este
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
 
     # Cloudinary: copia el "API environment variable" de tu dashboard
     # (cloudinary://API_KEY:API_SECRET@CLOUD_NAME) o llena las 3 sueltas
