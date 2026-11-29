@@ -54,8 +54,15 @@ def list_body(db: Session = Depends(get_db), user: User = Depends(get_current_us
 
 @router.post("/body", response_model=BodyOut, status_code=201, tags=["peso y medidas"])
 def add_body(data: BodyIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    b = BodyLog(user_id=user.id, **data.model_dump())
-    db.add(b)
+    """Un registro por día: si ese día ya tiene uno, se actualizan los campos que mandes."""
+    b = db.scalar(select(BodyLog).where(BodyLog.user_id == user.id, BodyLog.log_date == data.log_date))
+    if b is None:
+        b = BodyLog(user_id=user.id, **data.model_dump())
+        db.add(b)
+    else:
+        for k, v in data.model_dump(exclude={"log_date"}).items():
+            if v is not None:
+                setattr(b, k, v)
     db.commit()
     return b
 

@@ -21,6 +21,24 @@ DEFICIT_DISCLAIMER = (
 )
 
 
+def bmi(weight_kg: float, height_cm: float) -> tuple[float, str]:
+    """IMC = peso / estatura² (m). Categorías de la OMS para adultos."""
+    value = weight_kg / (height_cm / 100) ** 2
+    if value < 18.5:
+        cat = "Bajo peso"
+    elif value < 25:
+        cat = "Peso normal"
+    elif value < 30:
+        cat = "Sobrepeso"
+    elif value < 35:
+        cat = "Obesidad I"
+    elif value < 40:
+        cat = "Obesidad II"
+    else:
+        cat = "Obesidad III"
+    return round(value, 1), cat
+
+
 def age_on(birth: date, on: date) -> int:
     return on.year - birth.year - ((on.month, on.day) < (birth.month, birth.day))
 

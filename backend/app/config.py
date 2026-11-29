@@ -13,11 +13,11 @@ class Settings(BaseSettings):
     jwt_expire_days: int = 30
 
     # "claude" o "gemini"
-    ai_provider: str = "claude"
+    ai_provider: str = "gemini"
     anthropic_api_key: str = ""
     claude_model: str = "claude-sonnet-5-5"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.6-flash"
 
     max_photo_bytes: int = 3 * 1024 * 1024
     max_pdf_bytes: int = 10 * 1024 * 1024

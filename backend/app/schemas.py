@@ -1,6 +1,6 @@
 from datetime import date, time
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ORM(BaseModel):
@@ -8,20 +8,23 @@ class ORM(BaseModel):
 
 
 # ---------- Auth ----------
+USERNAME_PATTERN = r"^[a-zA-Z0-9._-]{3,30}$"
+
+
 class RegisterIn(BaseModel):
-    email: EmailStr
-    name: str = Field(min_length=1, max_length=120)
+    username: str = Field(pattern=USERNAME_PATTERN, description="3 a 30 letras, números, punto, guion o guion bajo")
     password: str = Field(min_length=6, max_length=72)
+    name: str | None = Field(default=None, max_length=120)  # opcional; si no lo mandas se usa el usuario
 
 
 class LoginIn(BaseModel):
-    email: EmailStr
+    username: str
     password: str
 
 
 class UserOut(ORM):
     id: int
-    email: str
+    username: str
     name: str
 
 
@@ -46,6 +49,8 @@ class ProfileIn(BaseModel):
 class ProfileOut(ProfileIn, ORM):
     current_weight_kg: float | None = None
     bmr: float | None = None
+    bmi: float | None = None
+    bmi_category: str | None = None
     complete: bool = False
 
 

@@ -7,7 +7,7 @@ from ..database import get_db
 from ..models import User
 from ..schemas import ProfileIn, ProfileOut, SensitiveIn
 from ..security import get_current_user
-from ..services.calc import age_on, bmr_mifflin
+from ..services.calc import age_on, bmi, bmr_mifflin
 from ..services.energy import get_profile, weight_on
 
 router = APIRouter(prefix="/profile", tags=["perfil"])
@@ -19,6 +19,8 @@ def _out(db: Session, user: User) -> ProfileOut:
     out = ProfileOut.model_validate(p)
     out.current_weight_kg = weight
     out.complete = bool(p.sex and p.birth_date and p.height_cm and weight)
+    if weight and p.height_cm:
+        out.bmi, out.bmi_category = bmi(weight, p.height_cm)
     if out.complete:
         out.bmr = round(bmr_mifflin(weight, p.height_cm, age_on(p.birth_date, date.today()), p.sex), 1)
     return out

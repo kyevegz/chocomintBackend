@@ -159,11 +159,11 @@ def _ask(data: bytes, mime: str, prompt: str, max_tokens: int, provider: str | N
 
 
 def analyze_food_photo(image: bytes, mime: str, provider: str | None = None) -> dict:
-    result = _ask(image, mime, PHOTO_PROMPT, 2000, provider)
+    result = _ask(image, mime, PHOTO_PROMPT, 8192, provider)
     if "error" in result:
         raise HTTPException(422, result["error"])
     return result
 
 
 def parse_meal_plan_pdf(pdf: bytes, provider: str | None = None) -> dict:
-    return _ask(pdf, "application/pdf", PLAN_PROMPT, 16000, provider)
+    return _ask(pdf, "application/pdf", PLAN_PROMPT, 32768, provider)
