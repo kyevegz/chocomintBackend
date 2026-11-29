@@ -57,7 +57,9 @@ class Photo(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     mime: Mapped[str] = mapped_column(String(50))
-    content: Mapped[bytes] = mapped_column(LargeBinary)
+    url: Mapped[str | None] = mapped_column(String(500))  # dirección https en Cloudinary
+    public_id: Mapped[str | None] = mapped_column(String(255))  # id en Cloudinary (para borrarla)
+    content: Mapped[bytes | None] = mapped_column(LargeBinary)  # solo fotos viejas guardadas antes en Neon
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -3,7 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import models  # noqa: F401  (registra las tablas)
 from .database import Base, engine
-from .routers import auth, foods, logs, photos, plans, profile, tracking
+from .routers import tracking
+from .routers import auth
+from .routers import foods
+from .routers import logs
+from .routers import photos
+from .routers import plans
+from .routers import profile
 
 # Crea las tablas si no existen (suficiente para el proyecto; en producción grande usarías Alembic)
 Base.metadata.create_all(bind=engine)

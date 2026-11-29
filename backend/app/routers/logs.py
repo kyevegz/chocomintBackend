@@ -9,6 +9,7 @@ from ..database import get_db
 from ..models import Food, FoodLog, Photo, User
 from ..schemas import DiaryDay, FoodLogIn, FoodLogOut
 from ..security import get_current_user
+from ..services.storage import delete_image
 
 router = APIRouter(prefix="/logs", tags=["diario de comidas"])
 
@@ -109,6 +110,12 @@ def update_log(log_id: int, data: FoodLogIn, db: Session = Depends(get_db), user
 
 @router.delete("/{log_id}", status_code=204)
 def delete_log(log_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    db.delete(_own(db, user, log_id))
+    log = _own(db, user, log_id)
+    photo = db.get(Photo, log.photo_id) if log.photo_id else None
+    db.delete(log)
+    if photo is not None:  # también se borra la foto (de Neon y de Cloudinary)
+        if photo.public_id:
+            delete_image(photo.public_id)
+        db.delete(photo)
     db.commit()
     return Response(status_code=204)

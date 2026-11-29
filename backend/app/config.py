@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.6-flash"
 
+    # Cloudinary: copia el "API environment variable" de tu dashboard
+    # (cloudinary://API_KEY:API_SECRET@CLOUD_NAME) o llena las 3 sueltas
+    cloudinary_url: str = ""
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+
     max_photo_bytes: int = 3 * 1024 * 1024
     max_pdf_bytes: int = 10 * 1024 * 1024
 
