@@ -30,6 +30,20 @@ def _norm(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn").strip()
 
 
+def _weekday(name) -> int | None:
+    """'Miércoles' → 2 (lunes = 0). None si no es un día."""
+    n = _norm(str(name or ""))
+    return WEEKDAYS.index(n) if n in WEEKDAYS else None
+
+
+def _week_start_containing(today: date, first_wd: int | None) -> date:
+    """Inicio de la semana del plan que INCLUYE hoy. Ej.: el plan empieza en miércoles y hoy es
+    jueves → empieza ayer (miércoles), así el jueves del PDF cae hoy."""
+    if first_wd is None:
+        return today
+    return today - timedelta(days=(today.weekday() - first_wd) % 7)
+
+
 def _next_weekday(name: str | None) -> date:
     """Próxima fecha (hoy incluido) que cae en ese día de la semana."""
     today = date.today()
@@ -112,12 +126,14 @@ def _detail(db: Session, user: User, week: MealPlanWeek) -> PlanWeekOut:
 async def import_pdf(
     file: UploadFile = File(...),
     start_date: date | None = Form(None),
+    today: date | None = Form(None),
     provider: str | None = Form(None),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Lee el PDF con IA y crea una semana de menú. Si no mandas start_date, usa la próxima fecha
-    que coincida con el primer día del PDF (p. ej. el próximo miércoles)."""
+    """Lee el PDF con IA y crea una semana de menú que INCLUYE hoy: cada día del PDF cae en la
+    fecha de esta semana con el mismo nombre (el jueves del PDF = este jueves).
+    `today` es la fecha del celular (el servidor está en otra zona horaria)."""
     if file.content_type not in ("application/pdf", "application/octet-stream"):
         raise HTTPException(415, "Sube un archivo PDF")
     data = await file.read()
@@ -127,14 +143,22 @@ async def import_pdf(
         raise HTTPException(415, "El archivo no parece un PDF")
 
     parsed = await run_in_threadpool(parse_meal_plan_pdf, data, provider)
-    start = start_date or _next_weekday(parsed.get("first_day_name"))
+    days = parsed.get("days", []) or []
+    first_wd = _weekday(parsed.get("first_day_name"))
+    if first_wd is None and days:
+        first_wd = _weekday(days[0].get("day_name"))
+    start = start_date or _week_start_containing(today or date.today(), first_wd)
     week = MealPlanWeek(user_id=user.id, name=str(parsed.get("name") or file.filename or "Mi plan")[:200],
                         start_date=start, notes=parsed.get("notes"))
-    for day in parsed.get("days", []):
-        try:
-            idx = int(day.get("day_index", 0))
-        except (TypeError, ValueError):
-            continue
+    for day in days:
+        wd = _weekday(day.get("day_name"))
+        if wd is not None:
+            idx = (wd - start.weekday()) % 7  # por nombre: el jueves del PDF va al jueves
+        else:
+            try:
+                idx = int(day.get("day_index", 0))
+            except (TypeError, ValueError):
+                continue
         if not 0 <= idx <= 6:
             continue
         for pos, meal in enumerate(day.get("meals", [])):
@@ -172,8 +196,9 @@ def list_weeks(db: Session = Depends(get_db), user: User = Depends(get_current_u
 
 
 @router.get("/current", response_model=PlanWeekOut, responses={204: {"description": "No hay semana activa"}})
-def current_week(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    today = date.today()
+def current_week(day: date | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """La semana que incluye `day` (la fecha del celular)."""
+    today = day or date.today()
     week = db.scalar(select(MealPlanWeek).where(
         MealPlanWeek.user_id == user.id, MealPlanWeek.start_date <= today,
         MealPlanWeek.start_date > today - timedelta(days=7)).order_by(MealPlanWeek.created_at.desc()).limit(1))
@@ -251,12 +276,17 @@ def delete_item(item_id: int, db: Session = Depends(get_db), user: User = Depend
 
 
 @router.post("/items/{item_id}/log", response_model=FoodLogOut, status_code=201)
-def log_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Marca una comida del plan como 'ya la comí' y la pasa al diario."""
+def log_item(item_id: int, day: date | None = None, db: Session = Depends(get_db),
+             user: User = Depends(get_current_user)):
+    """Marca una comida del plan como 'ya la comí' y la pasa al diario (suma a las calorías del día).
+    Se registra en su día si ya pasó; si es de hoy o de un día futuro (adelantaste una comida), en hoy."""
     item = _own_item(db, user, item_id)
+    today = day or date.today()
+    if db.scalar(select(FoodLog).where(FoodLog.user_id == user.id, FoodLog.plan_item_id == item.id)):
+        raise HTTPException(409, "Esa comida ya está en tu diario")
     name = item.description.split("\n")[0][:200]
     log = FoodLog(
-        user_id=user.id, log_date=item.week.start_date + timedelta(days=item.day_index),
+        user_id=user.id, log_date=min(item.week.start_date + timedelta(days=item.day_index), today),
         meal_type=item.meal_type, name=name, kcal=item.kcal, ingredients=list(item.ingredients or []),
         source="plan", plan_item_id=item.id, notes=item.description if len(item.description) > len(name) else None,
     )
