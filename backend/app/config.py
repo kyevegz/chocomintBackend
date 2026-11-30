@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     cloudinary_api_key: str = ""
     cloudinary_api_secret: str = ""
 
+    # Bases públicas de alimentos
+    usda_api_key: str = ""
+    off_user_agent: str = "Chocomint/1.0 (proyecto escolar)"
+
     max_photo_bytes: int = 3 * 1024 * 1024
     max_pdf_bytes: int = 10 * 1024 * 1024
 

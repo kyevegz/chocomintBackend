@@ -67,10 +67,28 @@ class FoodIn(BaseModel):
     carbs_per_100g: float | None = Field(default=None, ge=0)
     fat_per_100g: float | None = Field(default=None, ge=0)
     default_grams: float | None = Field(default=None, gt=0)
+    barcode: str | None = Field(default=None, max_length=32)
+    source: str = Field(default="manual", pattern="^(manual|off|usda|ia)$")
+    external_id: str | None = Field(default=None, max_length=64)
 
 
 class FoodOut(FoodIn, ORM):
     id: int
+
+
+class FoodResult(BaseModel):
+    """Resultado de búsqueda: de tu catálogo (id lleno) o de una base pública (id vacío)."""
+    id: int | None = None
+    source: str  # mine | off | usda
+    external_id: str | None = None
+    barcode: str | None = None
+    name: str
+    brand: str | None = None
+    kcal_per_100g: float
+    protein_per_100g: float | None = None
+    carbs_per_100g: float | None = None
+    fat_per_100g: float | None = None
+    default_grams: float | None = None
 
 
 # ---------- Diario ----------

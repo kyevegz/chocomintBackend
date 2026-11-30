@@ -77,6 +77,9 @@ class Food(Base):
     carbs_per_100g: Mapped[float | None] = mapped_column(Float)
     fat_per_100g: Mapped[float | None] = mapped_column(Float)
     default_grams: Mapped[float | None] = mapped_column(Float)
+    barcode: Mapped[str | None] = mapped_column(String(32), index=True)
+    source: Mapped[str] = mapped_column(String(10), default="manual")  # manual | off | usda | ia
+    external_id: Mapped[str | None] = mapped_column(String(64))  # código OFF o fdcId de USDA
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

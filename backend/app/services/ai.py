@@ -221,3 +221,38 @@ def analyze_food_photo(image: bytes, mime: str, provider: str | None = None) -> 
 
 def parse_meal_plan_pdf(pdf: bytes, provider: str | None = None) -> dict:
     return _ask(pdf, "application/pdf", PLAN_PROMPT, 32768, provider, timeout=settings.ai_pdf_timeout)
+
+
+def quick_json(prompt: str, timeout: float = 12) -> dict | None:
+    """Pregunta corta de solo texto (p. ej. traducir). Usa el modelo rápido.
+    Si algo falla devuelve None: quien la llama sigue sin traducción."""
+    try:
+        if settings.gemini_api_key:
+            config: dict = {"responseMimeType": "application/json", "maxOutputTokens": 2048}
+            if settings.gemini_thinking:
+                config["thinkingConfig"] = {"thinkingLevel": settings.gemini_thinking}
+            model = settings.gemini_fallback_model or settings.gemini_model
+            r = httpx.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": settings.gemini_api_key},
+                json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": config},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                return None
+            parts = r.json()["candidates"][0]["content"]["parts"]
+            return _extract_json("".join(p.get("text", "") for p in parts if not p.get("thought")))
+        if settings.anthropic_api_key:
+            r = httpx.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={"x-api-key": settings.anthropic_api_key, "anthropic-version": "2023-06-01"},
+                json={"model": settings.claude_model, "max_tokens": 1024,
+                      "messages": [{"role": "user", "content": prompt}]},
+                timeout=timeout,
+            )
+            if r.status_code != 200:
+                return None
+            return _extract_json("".join(b.get("text", "") for b in r.json().get("content", [])))
+    except Exception:
+        return None
+    return None
